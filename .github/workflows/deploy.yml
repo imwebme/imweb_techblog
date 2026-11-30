@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      allow_shrink:
+        description: "글 수가 크게 줄어도 배포 (글을 한꺼번에 내렸을 때만)"
+        type: boolean
+        default: false
   # Notion 의 변경 사항을 정기적으로 반영하기 위해 30분마다 빌드 (필요 시 조정)
   schedule:
     - cron: "*/30 * * * *"
@@ -71,7 +76,9 @@ jobs:
 
       # 노션 fetch 가 실패해도 빌드는 성공으로 끝나므로(safeAsync fallback),
       # 글 0건짜리 사이트가 배포되는 것을 여기서 막습니다.
-      - name: Verify build (글 0건이면 배포 중단)
+      - name: Verify build (글 0건이거나 크게 줄면 배포 중단)
+        env:
+          ALLOW_POST_SHRINK: ${{ inputs.allow_shrink && 'true' || 'false' }}
         run: node scripts/verify-build.mjs
 
       - name: Upload artifact

@@ -34,7 +34,7 @@ Notion 을 CMS 로 사용하는 정적 사이트. GitHub Pages 로 배포됩니�
 - **Google Analytics 4**: 전수 집계 (동의 배너 없음). `analytics.enabled` 로 토글
 - **SEO 구조화 데이터**: 모든 페이지에 `schema.org/WebSite` + `Organization` JSON-LD, 글 상세에는 `BlogPosting` (작성자·발행일·이미지·태그) 추가. 검색 별칭은 `blog.alternateNames`
 - **canonical / 슬러그 리다이렉트**: 모든 페이지에 canonical (UTM 등 쿼리 붙은 URL 이 별개 문서로 색인되는 것 방지). 슬러그를 바꾼 글은 `seo.slugAliases` 에 옛 슬러그를 등록하면 빌드가 리다이렉트 스텁을 생성해 기존 공유 링크·검색 색인이 404 로 끊기지 않음
-- **정적 배포**: Next.js 14 `output: "export"` → GitHub Actions → GitHub Pages. 30분 cron 으로 자동 재빌드
+- **정적 배포**: Next.js 15 `output: "export"` → GitHub Actions → GitHub Pages. 30분 cron 으로 자동 재빌드
 
 ## 빠른 시작
 
@@ -56,8 +56,8 @@ npm run lint
 | 속성       | 타입         | Alias                            | 비고 |
 | ---------- | ------------ | -------------------------------- | --- |
 | title      | Title        | (필수)                           | 글 제목 |
-| slug       | Text         | `slug`, `url`                    | URL. 비우면 title 자동 변환 |
-| status     | Select       | `status`, `상태`                 | `Public` 만 노출 |
+| slug       | Text         | `slug`, `url`                    | URL. 비우면 title 자동 변환. 다른 글과 겹치면 나중 글에 id 8자리를 붙이고 빌드 경고 |
+| status     | Select       | `status`, `상태`                 | `Public` 만 노출. 컬럼이 있는데 비워 두면 Draft 로 보고 숨김 |
 | category   | Multi-select | `category`, `카테고리`           | 사이드바 카테고리 (한 글 다중 분류 가능) |
 | tags       | Multi-select | `tags`, `태그`                   | 사이드바 태그 |
 | summary    | Text         | `summary`, `description`, `요약` | 카드 · OG description |

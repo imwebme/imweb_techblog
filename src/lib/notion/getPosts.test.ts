@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, vi } from "vitest"
 import {
   extractBlockIds,
   extractCollection,
@@ -52,11 +52,27 @@ describe("snapshotFromRecordMap", () => {
     expect(posts.map((p) => p.title).sort()).toEqual(["공개글", "한글공개"])
   })
 
-  it("status 미지정 글은 Public 으로 간주한다", () => {
-    const rm = buildRecordMap([{ id: "1", title: "상태없음" }])
+  it("status 를 비워 둔 글은 노출하지 않는다", () => {
+    const rm = buildRecordMap([
+      { id: "1", title: "공개글", status: "Public" },
+      { id: "2", title: "상태없음" },
+    ])
     const { posts } = snapshotFromRecordMap(rm)
-    expect(posts).toHaveLength(1)
-    expect(posts[0].status).toBe("Public")
+    expect(posts.map((p) => p.title)).toEqual(["공개글"])
+  })
+
+  it("슬러그가 겹치면 먼저 발행된 글이 원래 슬러그를 지킨다", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const rm = buildRecordMap([
+      { id: "aaaaaaaa-1111", title: "같은 제목", status: "Public", date: "2026-01-01" },
+      { id: "bbbbbbbb-2222", title: "같은 제목", status: "Public", date: "2026-02-01" },
+    ])
+    const { posts } = snapshotFromRecordMap(rm)
+    const byId = Object.fromEntries(posts.map((p) => [p.id, p.slug]))
+    expect(byId["aaaaaaaa-1111"]).toBe("같은-제목")
+    expect(byId["bbbbbbbb-2222"]).toBe("같은-제목-bbbbbbbb")
+    expect(warn).toHaveBeenCalledOnce()
+    warn.mockRestore()
   })
 
   it("page 타입이 아닌 블록은 무시한다", () => {

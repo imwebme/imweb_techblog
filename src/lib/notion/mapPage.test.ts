@@ -87,9 +87,16 @@ describe("mapBlockToPost", () => {
     expect(post.date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 
-  it("status 미지정 시 Public 으로 기본 처리한다", () => {
+  it("status 컬럼은 있는데 값이 비면 Draft 로 처리한다 (초안 유출 방지)", () => {
     const { block, recordMap } = blockOf("1", [{ id: "1", title: "글" }])
     const post = mapBlockToPost(block, SCHEMA, recordMap)
+    expect(post.status).toBe("Draft")
+  })
+
+  it("status 컬럼 자체가 없는 DB 는 Public 으로 처리한다", () => {
+    const { block, recordMap } = blockOf("1", [{ id: "1", title: "글" }])
+    const { [PROP.status]: _omit, ...schemaWithoutStatus } = SCHEMA as any
+    const post = mapBlockToPost(block, schemaWithoutStatus, recordMap)
     expect(post.status).toBe("Public")
   })
 

@@ -182,8 +182,12 @@ export const mapBlockToPost = (
   recordMap: ExtendedRecordMap
 ): TPost => {
   const title = richToText(block.properties?.title)
+  // status 컬럼이 있는데 값이 비어 있으면 Draft 로 본다. 새 행을 만들고 상태를
+  // 고르기 전에 30분 cron 빌드가 돌면 초안이 그대로 공개되기 때문이다.
+  // status 컬럼 자체가 없는 DB 만 예전처럼 전부 Public 으로 취급한다.
+  const hasStatusColumn = findPropId(schema, ["status", "상태"]) !== null
   const status = (pickSelect(block, schema, ["status", "상태"]) ||
-    "Public") as TPostStatus
+    (hasStatusColumn ? "Draft" : "Public")) as TPostStatus
 
   const slugRaw = pickText(block, schema, ["slug", "url"])
   const slugified = slugify(slugRaw || title)

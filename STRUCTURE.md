@@ -18,7 +18,7 @@
 
 | 영역 | 기술 |
 |---|---|
-| Framework | **Next.js 14** (`output: "export"` 로 정적 export) |
+| Framework | **Next.js 15** (`output: "export"` 로 정적 export) |
 | 언어 | TypeScript + React 18 |
 | 스타일 | Tailwind CSS + CSS 변수 토큰 (`globals.css`) |
 | 폰트 | Pretendard (한글): jsDelivr CDN, `_document.tsx` 의 `<link>` 로 로드 (CSS `@import` 는 빌드 후 CSS 중간에 놓여 무시되므로 쓰지 않음) |
@@ -78,8 +78,8 @@ imweb_techblog/
 │   ├── lib/
 │   │   ├── notion/
 │   │   │   ├── client.ts            NotionAPI 인스턴스 (내부), fetchPage / fetchUsers 헬퍼
-│   │   │   ├── getPosts.ts          DB → TPost[] (목록, 카테고리/태그 집계)
-│   │   │   ├── getPostBySlug.ts     단일 글 → TPost + recordMap (crdt_data 제거: 렌더에 안 쓰이는 노션 편집 이력, 페이지 데이터의 최대 80%)
+│   │   │   ├── getPosts.ts          DB → TPost[] (목록, 카테고리/태그 집계, 중복 슬러그 보정)
+│   │   │   ├── getPostBySlug.ts     단일 글 → TPost + recordMap (sanitizeRecordMap: crdt_data·permissions·team 제거, notion_user 는 id·이름·프로필 사진만 남김)
 │   │   │   ├── mapPage.ts           notion block → TPost 매핑 (속성 파싱)
 │   │   │   └── enrichUsers.ts       공개 페이지의 빈 notion_user 보강
 │   │   ├── utils/
@@ -105,7 +105,8 @@ imweb_techblog/
 │   └── types/index.ts               TPost / TAuthor / TPostStatus
 │
 ├── scripts/
-│   └── build-feed-and-sitemap.ts    postbuild: RSS/Atom/sitemap + 옛 슬러그 리다이렉트 스텁 생성
+│   ├── build-feed-and-sitemap.ts    postbuild: RSS/Atom/sitemap + 옛 슬러그 리다이렉트 스텁 생성
+│   └── verify-build.mjs             배포 전 검사: 글 0건이거나 배포 중 사이트보다 max(2건, 20%) 넘게 줄면 실패
 ├── .github/workflows/deploy.yml     CI: build + Pages 배포
 ├── next.config.js                   output: "export", basePath, image config
 ├── tailwind.config.js               컬러/타이포/easing 토큰
@@ -231,7 +232,7 @@ Layout
 |---|---|---|---|
 | `title` | Title | ✅ | 글 제목 |
 | `slug` | Text | 권장 | URL 의 일부. 영문 소문자 + 하이픈 |
-| `status` | Select | ✅ | `Public` 만 노출. `PublicOnDetail` 등은 빌드 제외 |
+| `status` | Select | ✅ | `Public` 만 노출. `PublicOnDetail` 등은 빌드 제외. 값이 비면 Draft 로 보고 제외 (컬럼 자체가 없는 DB 만 전부 Public) |
 | `category` | Multi-select | 권장 | 사이드바 카테고리 (옵션 정의 순서 유지, 한 글에 여러 카테고리 가능) |
 
 > 속성명에 운영 메모를 붙여도(예: `tags(최대 3개)`) `findPropId` 가 prefix 매칭으로 인식합니다.

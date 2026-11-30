@@ -84,6 +84,7 @@ export const snapshotFromRecordMap = (
     .sort((a, b) =>
       a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.createdTime - a.createdTime
     )
+  dedupeSlugs(posts)
 
   // ── categories: 스키마 정의 순서로 고정, 0건 카테고리도 노출 ──────────
   const categoryPropId = findPropId(schema, ["category", "카테고리"])
@@ -112,6 +113,30 @@ export const snapshotFromRecordMap = (
     .sort((a, b) => b.count - a.count)
 
   return { posts, categories, tags }
+}
+
+// 같은 슬러그를 가진 글이 둘 이상이면 getPostBySlug 가 먼저 찾은 글만 열고
+// 나머지는 조용히 접근 불가가 된다. 먼저 발행된 글이 기존 URL 을 지키도록
+// 오래된 글부터 훑어, 뒤에 온 글의 슬러그에 노션 id 앞 8자리를 붙이고 경고한다.
+// posts 는 최신순으로 정렬된 상태여야 한다 (제자리 수정).
+export const dedupeSlugs = (posts: TPost[]): void => {
+  const seen = new Set<string>()
+  for (let i = posts.length - 1; i >= 0; i--) {
+    const p = posts[i]
+    if (!seen.has(p.slug)) {
+      seen.add(p.slug)
+      continue
+    }
+    const base = p.slug
+    let slug = `${base}-${p.id.replace(/-/g, "").slice(0, 8)}`
+    for (let n = 2; seen.has(slug); n++) slug = `${base}-${n}`
+    console.warn(
+      `[getPosts] 슬러그 중복 "${base}": "${p.title}" 를 "${slug}" 로 바꿨습니다. ` +
+        `노션 slug 칸에 고유한 값을 넣어 주세요.`
+    )
+    p.slug = slug
+    seen.add(slug)
+  }
 }
 
 const buildSnapshot = async (): Promise<DbSnapshot> => {
