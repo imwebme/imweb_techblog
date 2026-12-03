@@ -52,6 +52,19 @@ describe("snapshotFromRecordMap", () => {
     expect(posts.map((p) => p.title).sort()).toEqual(["공개글", "한글공개"])
   })
 
+  it("Preview 글은 posts 에서 빠지고 previews 로만 모인다", () => {
+    const rm = buildRecordMap([
+      { id: "1", title: "공개글", status: "Public", date: "2026-01-01" },
+      { id: "2", title: "검토중", status: "Preview", date: "2026-02-01" },
+      { id: "3", title: "한글미리보기", status: "미리보기", date: "2026-03-01" },
+      { id: "4", title: "비공개", status: "Private" },
+    ])
+    const { posts, previews, tags } = snapshotFromRecordMap(rm)
+    expect(posts.map((p) => p.title)).toEqual(["공개글"])
+    expect(previews.map((p) => p.title)).toEqual(["한글미리보기", "검토중"])
+    expect(tags).toEqual([])
+  })
+
   it("status 를 비워 둔 글은 노출하지 않는다", () => {
     const rm = buildRecordMap([
       { id: "1", title: "공개글", status: "Public" },
@@ -145,6 +158,6 @@ describe("snapshotFromRecordMap", () => {
 
   it("collection 이 없으면 빈 스냅샷", () => {
     const empty = snapshotFromRecordMap({} as any)
-    expect(empty).toEqual({ posts: [], categories: [], tags: [] })
+    expect(empty).toEqual({ posts: [], previews: [], categories: [], tags: [] })
   })
 })

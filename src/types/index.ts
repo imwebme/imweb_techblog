@@ -1,6 +1,6 @@
 // 공통 타입 정의. 화면에서 다루는 가공된 글 데이터는 TPost 입니다.
 
-export type TPostStatus = "Public" | "Private" | "Draft"
+export type TPostStatus = "Public" | "Private" | "Draft" | "Preview"
 
 export type TAuthor = {
   name: string

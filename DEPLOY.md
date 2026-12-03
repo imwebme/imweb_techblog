@@ -53,6 +53,7 @@ npx serve out -l 4000
 ## 노션에 새 글을 쓰면
 
 - 빌드는 30분마다 cron 으로 트리거되어 새 글이 사이트에 자동 반영됩니다.
+- 발행 전에 검토받으려면 상태를 `Preview` 로 두고 `/preview/<토큰>/` 에서 확인합니다 (README "발행 전 미리보기"). 토큰은 저장소 Secret `PREVIEW_TOKEN`.
 - 즉시 반영이 필요하면 GitHub `Actions` 탭 → `Deploy to GitHub Pages` → `Run workflow` 로 수동 트리거.
 - 로컬 dev 서버는 `getStaticPaths` 결과를 캐시하므로, 노션에서 글을 새로 추가한 후에는 dev 서버를 재시작해야 새 글의 상세 페이지가 잡힙니다.
 

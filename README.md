@@ -10,6 +10,7 @@ Notion 을 CMS 로 사용하는 정적 사이트. GitHub Pages 로 배포됩니�
 
 - **notion-client**: 비공식 Notion API, 토큰 불필요. DB 가 "웹에 게시" 만 되어 있으면 빌드 시 자동 페치 (개수 제한 없음)
 - **react-notion-x**: 코드·콜아웃·이미지·수식 렌더링. 본문 톤앤매너 커스텀 (`globals.css`). 콜아웃은 모양만 통일하고 **색은 노션에서 고른 값을 그대로** 반영(10색 팔레트)
+- **발행 전 미리보기**: 노션 상태를 `Preview` 로 두면 `/preview/<토큰>/<slug>/` 에만 빌드돼 필자 검토용 링크로 쓸 수 있음. 홈·태그·검색·RSS·사이트맵에는 안 나오고 `noindex`. 상단에 "미리보기" 띠, 댓글·공유·이전/다음 글은 없음. `/preview/<토큰>/` 은 미리보기 글 목록. 상태를 `Public` 으로 바꾸면 정식 주소로 발행되고 미리보기 주소는 다음 배포 때 사라짐 ([사용법](#발행-전-미리보기))
 - **검색**: 제목·요약·카테고리·태그 substring (`/search?q=...`)
 - **graceful fallback**: 노션 5xx 자동 재시도, 영구 실패 시 "잠시만 기다려주세요" 안내. 썸네일 미설정·404 시 이니셜 그라데이션 placeholder
 
@@ -57,7 +58,7 @@ npm run lint
 | ---------- | ------------ | -------------------------------- | --- |
 | title      | Title        | (필수)                           | 글 제목 |
 | slug       | Text         | `slug`, `url`                    | URL. 비우면 title 자동 변환. 다른 글과 겹치면 나중 글에 id 8자리를 붙이고 빌드 경고 |
-| status     | Select       | `status`, `상태`                 | `Public` 만 노출. 컬럼이 있는데 비워 두면 Draft 로 보고 숨김 |
+| status     | Select       | `status`, `상태`                 | `Public` 만 노출. `Preview`(또는 `미리보기`)는 미리보기 주소에만 빌드. 컬럼이 있는데 비워 두면 Draft 로 보고 숨김 |
 | category   | Multi-select | `category`, `카테고리`           | 사이드바 카테고리 (한 글 다중 분류 가능) |
 | tags       | Multi-select | `tags`, `태그`                   | 사이드바 태그 |
 | summary    | Text         | `summary`, `description`, `요약` | 카드 · OG description |
@@ -75,6 +76,19 @@ npm run lint
 
 1. **레포 직접 호스팅 (권장)**: `public/post-images/` 에 커밋 → 노션 `thumbnail` 컬럼에 URL 임베드. 예: `https://tech.imweb.me/post-images/<파일명>`
 2. **외부 URL**: Unsplash 등 외부 호스팅 URL 그대로 임베드
+
+## 발행 전 미리보기
+
+1. 노션 `status` 에 `Preview` 옵션을 추가하고(처음 한 번), 검토받을 글의 상태를 `Preview` 로 바꾼다.
+2. 배포를 돌린다(30분 cron 또는 수동 Run workflow).
+3. `https://tech.imweb.me/preview/<토큰>/` 에서 미리보기 글 목록을 열고, 글 주소를 필자에게 보낸다.
+4. 노션에서 고친 내용은 다음 배포 때 반영된다. 발행할 때는 상태를 `Public` 으로 바꾼다.
+
+토큰은 GitHub 저장소 Secret `PREVIEW_TOKEN` 에 둔다 (영문·숫자·`_`·`-` 16자 이상). 저장소가 공개라 코드에 적지 않는다.
+Secret 이 비어 있으면 미리보기 페이지를 만들지 않는다. 토큰을 바꾸면 이전 미리보기 주소는 모두 끊긴다.
+보안 수준은 "주소를 아는 사람만" 이다. 노션 DB 가 웹에 게시돼 있어 노션 주소로도 읽을 수 있으므로, 사전 공개가 민감한 글은 따로 다룬다.
+
+로컬 확인: `PREVIEW_TOKEN=<토큰> npm run build` 후 `out/preview/<토큰>/` 을 연다.
 
 ## 디자인 커스터마이징
 

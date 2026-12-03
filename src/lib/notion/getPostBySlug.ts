@@ -1,7 +1,7 @@
 import type { ExtendedRecordMap } from "notion-types"
 import { fetchPage } from "./client"
 import { enrichAllUsers } from "./enrichUsers"
-import { getPosts } from "./getPosts"
+import { getPosts, getPreviewPosts } from "./getPosts"
 import type { TPost } from "@/types"
 
 // 슬러그로 단일 글을 찾고, 본문 렌더링에 필요한 recordMap 까지 함께 반환합니다.
@@ -9,10 +9,21 @@ import type { TPost } from "@/types"
 export async function getPostBySlug(
   slug: string
 ): Promise<(TPost & { recordMap: ExtendedRecordMap }) | null> {
-  const posts = await getPosts()
-  const post = posts.find((p) => p.slug === slug)
-  if (!post) return null
+  const post = (await getPosts()).find((p) => p.slug === slug)
+  return post ? withRecordMap(post) : null
+}
 
+// 미리보기(상태 Preview) 글을 슬러그로 찾는다. 발행 글과는 슬러그 공간이 따로다.
+export async function getPreviewBySlug(
+  slug: string
+): Promise<(TPost & { recordMap: ExtendedRecordMap }) | null> {
+  const post = (await getPreviewPosts()).find((p) => p.slug === slug)
+  return post ? withRecordMap(post) : null
+}
+
+const withRecordMap = async (
+  post: TPost
+): Promise<TPost & { recordMap: ExtendedRecordMap }> => {
   const recordMap = await fetchPage(post.id)
   await enrichAllUsers(recordMap)
   sanitizeRecordMap(recordMap)

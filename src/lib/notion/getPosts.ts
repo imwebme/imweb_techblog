@@ -15,6 +15,9 @@ let cachedSnapshot: Promise<DbSnapshot> | null = null
 
 export type DbSnapshot = {
   posts: TPost[]
+  // 상태가 Preview 인 글. 목록·태그·검색·RSS·사이트맵에는 넣지 않고
+  // /preview/<토큰>/<slug>/ 미리보기 페이지에서만 쓴다.
+  previews: TPost[]
   categories: { name: string; count: number }[]
   tags: { name: string; count: number }[]
 }
@@ -64,7 +67,7 @@ export const snapshotFromRecordMap = (
   recordMap: ExtendedRecordMap
 ): DbSnapshot => {
   const coll = extractCollection(recordMap)
-  if (!coll) return { posts: [], categories: [], tags: [] }
+  if (!coll) return { posts: [], previews: [], categories: [], tags: [] }
   const { schema, ids } = coll
 
   // ── posts ─────────────────────────────────────────────────────────────
@@ -74,17 +77,18 @@ export const snapshotFromRecordMap = (
     if (!block || block.type !== "page") continue
     allPosts.push(mapBlockToPost(block, schema, recordMap))
   }
-  const posts = allPosts
-    .filter((p) => p.status === "Public" || (p.status as string) === "공개")
-    // 최신순. date 가 같은 날이면 나중에 작성된(노션 생성 시각이 늦은) 글을
+  // 최신순. date 가 같은 날이면 나중에 작성된(노션 생성 시각이 늦은) 글을
     // 위로 - 같은 날 올린 글 중 최신이 맨 위에 오도록.
     //
     // 주의: 같은 날 발행한 시리즈(1편/2편)는 2편이 위에 온다. 읽기 순서를
-    // 지키려면 노션에서 발행일을 하루씩 다르게 두어야 한다.
-    .sort((a, b) =>
-      a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.createdTime - a.createdTime
-    )
+  // 지키려면 노션에서 발행일을 하루씩 다르게 두어야 한다.
+  allPosts.sort((a, b) =>
+    a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.createdTime - a.createdTime
+  )
+  const posts = allPosts.filter(isPublic)
+  const previews = allPosts.filter(isPreview)
   dedupeSlugs(posts)
+  dedupeSlugs(previews)
 
   // ── categories: 스키마 정의 순서로 고정, 0건 카테고리도 노출 ──────────
   const categoryPropId = findPropId(schema, ["category", "카테고리"])
@@ -112,8 +116,14 @@ export const snapshotFromRecordMap = (
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count)
 
-  return { posts, categories, tags }
+  return { posts, previews, categories, tags }
 }
+
+const isPublic = (p: TPost) => p.status === "Public" || (p.status as string) === "공개"
+
+// 노션 상태값 "Preview" (한글 "미리보기" 도 허용).
+const isPreview = (p: TPost) =>
+  p.status === "Preview" || (p.status as string) === "미리보기"
 
 // 같은 슬러그를 가진 글이 둘 이상이면 getPostBySlug 가 먼저 찾은 글만 열고
 // 나머지는 조용히 접근 불가가 된다. 먼저 발행된 글이 기존 URL 을 지키도록
@@ -165,6 +175,10 @@ export const getDbSnapshot = (): Promise<DbSnapshot> => {
 // 이하 thin wrapper - 페이지 코드의 기존 호출 시그니처 그대로 유지.
 export async function getPosts(): Promise<TPost[]> {
   return (await getDbSnapshot()).posts
+}
+
+export async function getPreviewPosts(): Promise<TPost[]> {
+  return (await getDbSnapshot()).previews
 }
 
 export async function getPostSlugs(): Promise<string[]> {

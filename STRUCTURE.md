@@ -73,13 +73,14 @@ imweb_techblog/
 │   │       ├── PostToc.tsx          우측 고정 목차 (스크롤 추적, xl 이상)
 │   │       ├── PostActions.tsx      공유 버튼
 │   │       ├── PostNavigation.tsx   이전/다음 글 카드 (발행일 인접)
+│   │       ├── PreviewBanner.tsx    미리보기 페이지 상단 "발행 전" 안내 띠
 │   │       └── Comments.tsx         giscus 임베드 (테마 연동)
 │   │
 │   ├── lib/
 │   │   ├── notion/
 │   │   │   ├── client.ts            NotionAPI 인스턴스 (내부), fetchPage / fetchUsers 헬퍼
-│   │   │   ├── getPosts.ts          DB → TPost[] (목록, 카테고리/태그 집계, 중복 슬러그 보정)
-│   │   │   ├── getPostBySlug.ts     단일 글 → TPost + recordMap (sanitizeRecordMap: crdt_data·permissions·team 제거, notion_user 는 id·이름·프로필 사진만 남김)
+│   │   │   ├── getPosts.ts          DB → TPost[] (목록, 카테고리/태그 집계, 중복 슬러그 보정). 상태 Preview 글은 previews 로 따로 분리
+│   │   │   ├── getPostBySlug.ts     단일 글 → TPost + recordMap. getPreviewBySlug 는 Preview 글 전용 (sanitizeRecordMap: crdt_data·permissions·team 제거, notion_user 는 id·이름·프로필 사진만 남김)
 │   │   │   ├── mapPage.ts           notion block → TPost 매핑 (속성 파싱)
 │   │   │   └── enrichUsers.ts       공개 페이지의 빈 notion_user 보강
 │   │   ├── utils/
@@ -88,6 +89,7 @@ imweb_techblog/
 │   │   │   ├── slugify.ts           제목 → URL slug
 │   │   │   ├── safeAsync.ts         getStaticProps try/catch + fallback 헬퍼
 │   │   │   └── withBasePath.ts      GitHub Pages basePath 자동 prefix
+│   │   ├── previewToken.ts          미리보기 토큰(PREVIEW_TOKEN 환경변수) 읽기·형식 검사. 없거나 약하면 null
 │   │   └── useDismissible.ts        공용 닫기 훅: localStorage 영구/TTL 기억 (RecruitRibbon·EventPopup 공유).
 │   │                                "숨김"으로 시작해 마운트 후 판정 → 정적 HTML 에 박히지 않아 닫은 사람에게 깜빡이지 않음
 │   │
@@ -99,7 +101,10 @@ imweb_techblog/
 │   │   ├── about.tsx                소개
 │   │   ├── search.tsx               검색 결과 (?q=...)
 │   │   ├── tags.tsx                 태그 목록
-│   │   └── posts/[slug].tsx         글 상세
+│   │   ├── posts/[slug].tsx         글 상세
+│   │   └── preview/[token]/
+│   │       ├── index.tsx            미리보기 글 목록 (noindex)
+│   │       └── [slug].tsx           미리보기 글 (noindex, 댓글·공유·이전/다음 글 없음)
 │   │
 │   ├── styles/globals.css           Tailwind base + CSS 변수 팔레트(:root) + .notion 본문 스타일 + .chip 등
 │   └── types/index.ts               TPost / TAuthor / TPostStatus
@@ -128,6 +133,8 @@ imweb_techblog/
 | `/tags/` | `pages/tags.tsx` | 모든 태그를 칩으로 나열 |
 | `/search/?q=...` | `pages/search.tsx` | 클라이언트 사이드 substring 검색 |
 | `/about/` | `pages/about.tsx` | 소개 |
+| `/preview/<토큰>/` | `pages/preview/[token]/index.tsx` | 미리보기 글 목록. `PREVIEW_TOKEN` 이 있을 때만 생성 |
+| `/preview/<토큰>/<slug>/` | `pages/preview/[token]/[slug].tsx` | 상태 `Preview` 글. `noindex`, 목록·검색·RSS·사이트맵 제외 |
 | `/404` | `pages/404.tsx` | Not Found |
 
 빌드 산출물 (`scripts/build-feed-and-sitemap.ts`):
@@ -232,7 +239,7 @@ Layout
 |---|---|---|---|
 | `title` | Title | ✅ | 글 제목 |
 | `slug` | Text | 권장 | URL 의 일부. 영문 소문자 + 하이픈 |
-| `status` | Select | ✅ | `Public` 만 노출. `PublicOnDetail` 등은 빌드 제외. 값이 비면 Draft 로 보고 제외 (컬럼 자체가 없는 DB 만 전부 Public) |
+| `status` | Select | ✅ | `Public` 만 노출. `Preview`/`미리보기` 는 `/preview/<토큰>/` 에만 빌드. `PublicOnDetail` 등은 빌드 제외. 값이 비면 Draft 로 보고 제외 (컬럼 자체가 없는 DB 만 전부 Public) |
 | `category` | Multi-select | 권장 | 사이드바 카테고리 (옵션 정의 순서 유지, 한 글에 여러 카테고리 가능) |
 
 > 속성명에 운영 메모를 붙여도(예: `tags(최대 3개)`) `findPropId` 가 prefix 매칭으로 인식합니다.
@@ -274,6 +281,10 @@ flowchart TB
 - `push: branches: [main]`
 - `schedule: cron "*/30 * * * *"`: 30분마다 (노션 변경 자동 반영)
 - `workflow_dispatch`: Actions 탭에서 수동
+
+**미리보기 토큰**: 빌드 단계에 Secret `PREVIEW_TOKEN` 을 환경변수로 넘긴다. 비어 있거나 16자 미만이면
+미리보기 페이지를 만들지 않는다. robots.txt 로 막지 않고 페이지의 `noindex` 로만 막는다
+(robots.txt 로 막으면 크롤러가 noindex 를 못 읽어 주소만 색인될 수 있다).
 
 ---
 

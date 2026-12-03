@@ -65,6 +65,9 @@ jobs:
           # 사용자 페이지(imwebme.github.io)가 아닌 프로젝트 페이지에 배포되므로 basePath 필요
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
           NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          # 미리보기 주소(/preview/<토큰>/)의 토큰. 저장소가 공개라 코드가 아닌 Secret 에 둔다.
+          # 비어 있으면 미리보기 페이지를 만들지 않는다.
+          PREVIEW_TOKEN: ${{ secrets.PREVIEW_TOKEN }}
         run: |
           if [ -f yarn.lock ]; then
             yarn build
